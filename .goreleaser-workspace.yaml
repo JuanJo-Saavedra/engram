@@ -2,6 +2,8 @@ version: 2
 
 project_name: engram-workspace
 
+tag_prefix: workspace-
+
 before:
   hooks:
     - go mod tidy
