@@ -437,6 +437,23 @@ func DefaultConfig() (Config, error) {
 	}, nil
 }
 
+// WorkspaceConfig returns a Config resolved to the current working directory.
+// The database file is .engram/workspace.db (workspace-scoped, not home-dir).
+// This is the default config for workspace-edition — no ENGRAM_DATA_DIR override.
+func WorkspaceConfig() (Config, error) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return Config{}, fmt.Errorf("engram: determine current working directory: %w", err)
+	}
+	return Config{
+		DataDir:              filepath.Join(cwd, ".engram"),
+		MaxObservationLength: 50000,
+		MaxContextResults:    20,
+		MaxSearchResults:     20,
+		DedupeWindow:         15 * time.Minute,
+	}, nil
+}
+
 // FallbackConfig returns a Config with the given DataDir and default values.
 // Use this when DefaultConfig fails and you have resolved the home directory
 // through alternative means.
@@ -578,13 +595,13 @@ func (s *Store) commitHook(tx *sql.Tx) error {
 
 func New(cfg Config) (*Store, error) {
 	if !filepath.IsAbs(cfg.DataDir) {
-		return nil, fmt.Errorf("engram: data directory must be an absolute path, got %q — set ENGRAM_DATA_DIR or ensure your home directory is resolvable", cfg.DataDir)
+		return nil, fmt.Errorf("engram: data directory must be an absolute path, got %q", cfg.DataDir)
 	}
 	if err := os.MkdirAll(cfg.DataDir, 0755); err != nil {
 		return nil, fmt.Errorf("engram: create data dir: %w", err)
 	}
 
-	dbPath := filepath.Join(cfg.DataDir, "engram.db")
+	dbPath := filepath.Join(cfg.DataDir, "workspace.db")
 	db, err := openDB("sqlite", dbPath)
 	if err != nil {
 		return nil, fmt.Errorf("engram: open database: %w", err)
@@ -608,24 +625,21 @@ func New(cfg Config) (*Store, error) {
 	if err := s.migrate(); err != nil {
 		return nil, fmt.Errorf("engram: migration: %w", err)
 	}
-	if err := s.repairEnrolledProjectSyncMutations(); err != nil {
-		return nil, fmt.Errorf("engram: repair enrolled sync journal: %w", err)
-	}
 
 	return s, nil
 }
 
-// newWithoutRepair is the same as New but skips repairEnrolledProjectSyncMutations.
+// newWithoutRepair is the same as New but skips the repair step.
 // It exists solely to support tests that need to seed data and call repair manually.
 func newWithoutRepair(cfg Config) (*Store, error) {
 	if !filepath.IsAbs(cfg.DataDir) {
-		return nil, fmt.Errorf("engram: data directory must be an absolute path, got %q — set ENGRAM_DATA_DIR or ensure your home directory is resolvable", cfg.DataDir)
+		return nil, fmt.Errorf("engram: data directory must be an absolute path, got %q", cfg.DataDir)
 	}
 	if err := os.MkdirAll(cfg.DataDir, 0755); err != nil {
 		return nil, fmt.Errorf("engram: create data dir: %w", err)
 	}
 
-	dbPath := filepath.Join(cfg.DataDir, "engram.db")
+	dbPath := filepath.Join(cfg.DataDir, "workspace.db")
 	db, err := openDB("sqlite", dbPath)
 	if err != nil {
 		return nil, fmt.Errorf("engram: open database: %w", err)

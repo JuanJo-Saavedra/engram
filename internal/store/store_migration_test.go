@@ -32,7 +32,7 @@ func newTestStoreWithLegacySchema(t *testing.T, fixtureRows []legacyObsRow) *Sto
 	t.Helper()
 
 	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "engram.db")
+	dbPath := filepath.Join(dir, "workspace.db")
 
 	// 1. Open raw DB and apply legacy DDL.
 	raw, err := sql.Open("sqlite", dbPath)
@@ -127,7 +127,7 @@ func newTestStoreWithLegacySchemaPostP1(t *testing.T, obsRows []legacyObsRow, re
 	t.Helper()
 
 	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "engram.db")
+	dbPath := filepath.Join(dir, "workspace.db")
 
 	// 1. Open raw DB and apply post-Phase-1 DDL.
 	raw, err := sql.Open("sqlite", dbPath)
@@ -727,7 +727,7 @@ func newTestStoreWithLegacySchemaPostP2(t *testing.T, relRows []legacyRelationRo
 	t.Helper()
 
 	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "engram.db")
+	dbPath := filepath.Join(dir, "workspace.db")
 
 	// 1. Open raw DB and apply post-Phase-2 DDL.
 	raw, err := sql.Open("sqlite", dbPath)

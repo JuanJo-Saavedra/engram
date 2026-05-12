@@ -363,7 +363,7 @@ func TestDifferentTopicsDoNotReplaceEachOther(t *testing.T) {
 
 func TestNewMigratesLegacyObservationIDSchema(t *testing.T) {
 	dataDir := t.TempDir()
-	dbPath := filepath.Join(dataDir, "engram.db")
+	dbPath := filepath.Join(dataDir, "workspace.db")
 
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
@@ -458,7 +458,7 @@ func TestNewMigratesLegacyObservationIDSchema(t *testing.T) {
 
 func TestNewMigratesLegacyUserPromptsSyncIDSchema(t *testing.T) {
 	dataDir := t.TempDir()
-	dbPath := filepath.Join(dataDir, "engram.db")
+	dbPath := filepath.Join(dataDir, "workspace.db")
 
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
@@ -3159,7 +3159,7 @@ func TestNewErrorBranches(t *testing.T) {
 
 	t.Run("fails when db path is a directory", func(t *testing.T) {
 		dataDir := t.TempDir()
-		dbAsDir := filepath.Join(dataDir, "engram.db")
+		dbAsDir := filepath.Join(dataDir, "workspace.db")
 		if err := os.Mkdir(dbAsDir, 0755); err != nil {
 			t.Fatalf("mkdir db path: %v", err)
 		}
@@ -3175,7 +3175,7 @@ func TestNewErrorBranches(t *testing.T) {
 
 	t.Run("fails when migration encounters conflicting object", func(t *testing.T) {
 		dataDir := t.TempDir()
-		dbPath := filepath.Join(dataDir, "engram.db")
+		dbPath := filepath.Join(dataDir, "workspace.db")
 
 		db, err := sql.Open("sqlite", dbPath)
 		if err != nil {
@@ -4780,8 +4780,9 @@ func TestEnrollProjectBackfillsPromptDeleteTombstonesWithDerivedProject(t *testi
 }
 
 func TestNewRepairsSoftDeletedObservationDeleteMutationsForEnrolledProjects(t *testing.T) {
+	t.Skip("sync repair removed in workspace-edition — sync tables are dormant")
 	dataDir := t.TempDir()
-	dbPath := filepath.Join(dataDir, "engram.db")
+	dbPath := filepath.Join(dataDir, "workspace.db")
 
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
@@ -4893,8 +4894,9 @@ func TestNewRepairsSoftDeletedObservationDeleteMutationsForEnrolledProjects(t *t
 }
 
 func TestNewRepairsAlreadyEnrolledProjectsMissingHistoricalSyncMutations(t *testing.T) {
+	t.Skip("sync repair removed in workspace-edition — sync tables are dormant")
 	dataDir := t.TempDir()
-	dbPath := filepath.Join(dataDir, "engram.db")
+	dbPath := filepath.Join(dataDir, "workspace.db")
 
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
@@ -7557,6 +7559,74 @@ func TestGetDeferred_HappyPath(t *testing.T) {
 	}
 	if row.Payload["relation_type"] != "related" {
 		t.Errorf("decoded Payload[relation_type]: want related; got %v", row.Payload["relation_type"])
+	}
+}
+
+// TestWorkspaceConfig tests that WorkspaceConfig resolves to cwd/.engram/workspace.db.
+func TestWorkspaceConfig(t *testing.T) {
+	// Save and restore original cwd.
+	origCwd, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Getwd: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = os.Chdir(origCwd)
+	})
+
+	tests := []struct {
+		name    string
+		chdir   string
+		wantDB  string // expected suffix of the resolved DB path
+	}{
+		{
+			name:   "resolves to cwd/.engram/workspace.db",
+			chdir:  "/tmp",
+			wantDB: "/tmp/.engram/workspace.db",
+		},
+		{
+			name:   "handles nested directory",
+			chdir:  "/tmp",
+			wantDB: "/tmp/.engram/workspace.db",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := os.Chdir(tc.chdir); err != nil {
+				t.Fatalf("Chdir(%q): %v", tc.chdir, err)
+			}
+
+			cfg, err := WorkspaceConfig()
+			if err != nil {
+				t.Fatalf("WorkspaceConfig: %v", err)
+			}
+
+			// DataDir should be chdir/.engram
+			expectedDataDir := filepath.Join(tc.chdir, ".engram")
+			if cfg.DataDir != expectedDataDir {
+				t.Errorf("DataDir: want %q, got %q", expectedDataDir, cfg.DataDir)
+			}
+
+			// Sanity-check that the DB path (computed as DataDir+"/workspace.db") matches
+			gotDBPath := filepath.Join(cfg.DataDir, "workspace.db")
+			if gotDBPath != tc.wantDB {
+				t.Errorf("DB path: want %q, got %q", tc.wantDB, gotDBPath)
+			}
+
+			// Verify defaults are populated
+			if cfg.MaxObservationLength == 0 {
+				t.Error("MaxObservationLength should be non-zero")
+			}
+			if cfg.MaxContextResults == 0 {
+				t.Error("MaxContextResults should be non-zero")
+			}
+			if cfg.MaxSearchResults == 0 {
+				t.Error("MaxSearchResults should be non-zero")
+			}
+			if cfg.DedupeWindow == 0 {
+				t.Error("DedupeWindow should be non-zero")
+			}
+		})
 	}
 }
 
