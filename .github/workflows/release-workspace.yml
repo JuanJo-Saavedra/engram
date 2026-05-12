@@ -3,7 +3,7 @@ name: Release Workspace Edition
 on:
   push:
     tags:
-      - "workspace-v*"
+      - "v*"
 
 permissions:
   contents: write
